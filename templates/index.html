@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vehicle Damage Analysis</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <style>
+        .report-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #ddd;
+            padding-bottom: 20px;
+        }
+        .header h1 {
+            color: #1a365d;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .subtitle {
+            color: #666;
+            font-style: italic;
+        }
+        section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        section h3 {
+            color: #2c5282;
+            font-size: 18px;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 8px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        table td {
+            padding: 8px;
+            border: 1px solid #e2e8f0;
+        }
+        table tr:nth-child(even) {
+            background: #f0f4f8;
+        }
+        .total {
+            font-weight: bold;
+            background: #2c5282 !important;
+            color: white;
+        }
+        ul {
+            list-style-type: disc;
+            margin-left: 20px;
+        }
+        li {
+            margin: 5px 0;
+            color: #4a5568;
+        }
+        .preview-images {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .preview-images .image-container {
+            position: relative;
+            width: 200px;
+        }
+        .preview-images img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+        }
+        .preview-images .remove-btn {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: red;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            text-align: center;
+            line-height: 24px;
+            cursor: pointer;
+        }
+        #dropZone {
+            border: 2px dashed #4a5568;
+            padding: 40px;
+            text-align: center;
+            background: #f8fafc;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        #dropZone.dragover {
+            background: #e2e8f0;
+            border-color: #2c5282;
+            transform: scale(1.02);
+        }
+        .error-message {
+            color: red;
+            text-align: center;
+            margin-top: 10px;
+        }
+        .json-input {
+            width: 100%;
+            height: 200px;
+            font-family: monospace;
+            padding: 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .json-example {
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 15px;
+            font-family: monospace;
+            white-space: pre;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-8">
+            <h1 class="text-3xl font-bold text-center mb-8 text-gray-800">Vehicle Damage Analysis</h1>
+            
+            <div class="mb-6">
+                <h3 class="text-lg font-semibold mb-2">Example JSON Format:</h3>
+                <div class="json-example">
+{
+    "order_id": "ORDER123",
+    "image_urls": [
+        "https://example.com/image1.jpg",
+        "https://example.com/image2.jpg"
+    ]
+}</div>
+            </div>
+
+            <form id="vehicleDamageForm" class="space-y-4">
+                <div>
+                    <label for="jsonInput" class="block text-sm font-medium text-gray-700 mb-2">Enter JSON Input:</label>
+                    <textarea id="jsonInput" class="json-input" placeholder="Enter your JSON here..."></textarea>
+                </div>
+                
+                <div id="errorMessage" class="text-red-500 text-sm hidden"></div>
+                
+                <button type="submit" 
+                        class="w-full bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors"
+                        id="analyzeButton">
+                    Analyze Vehicle Damage
+                </button>
+            </form>
+            
+            <div id="loadingIndicator" class="hidden text-center py-4">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto"></div>
+                <p class="mt-2 text-gray-600">Analyzing...</p>
+            </div>
+            
+            <div id="analysisResult" class="mt-8 hidden"></div>
+        </div>
+
+        <!-- Document Upload Section -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mt-8">
+            <h2 class="text-2xl font-bold text-center mb-6 text-gray-800">Document Information Extraction</h2>
+            
+            <form id="documentUploadForm" class="space-y-4">
+                <div id="documentDropZone" class="rounded-lg border-2 border-dashed border-gray-400 p-8 text-center cursor-pointer">
+                    <input type="file" 
+                           id="documentInput" 
+                           name="documents" 
+                           multiple 
+                           accept=".pdf"
+                           class="hidden">
+                    <p class="text-lg text-gray-600">Drop PDF documents here or click to select</p>
+                    <p class="text-sm text-gray-500 mt-2">Supported format: PDF</p>
+                </div>
+                
+                <div id="documentPreviewContainer" class="mt-4">
+                    <ul id="documentList" class="space-y-2"></ul>
+                </div>
+                
+                <div id="documentErrorMessage" class="error-message hidden"></div>
+                
+                <button type="submit" 
+                        class="w-full bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 disabled:opacity-50"
+                        id="documentSubmitButton" 
+                        disabled>
+                    Extract Information
+                </button>
+            </form>
+            
+            <div id="documentLoadingIndicator" class="hidden text-center py-4">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500 mx-auto"></div>
+                <p class="mt-2 text-gray-600">Extracting information from documents...</p>
+            </div>
+            
+            <div id="extractedInfoContainer" class="mt-8 hidden">
+                <h3 class="text-xl font-semibold mb-4">Extracted Information</h3>
+                <div id="extractedDataList" class="space-y-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Vehicle Damage Analysis Form Handler
+        const vehicleDamageForm = document.getElementById('vehicleDamageForm');
+        const jsonInput = document.getElementById('jsonInput');
+        const analyzeButton = document.getElementById('analyzeButton');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const analysisResult = document.getElementById('analysisResult');
+        const errorMessage = document.getElementById('errorMessage');
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('hidden');
+            setTimeout(() => {
+                errorMessage.classList.add('hidden');
+            }, 5000);
+        }
+
+        vehicleDamageForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            try {
+                // Parse JSON to validate format
+                const jsonData = JSON.parse(jsonInput.value);
+                
+                // Disable button and show loading
+                analyzeButton.disabled = true;
+                loadingIndicator.classList.remove('hidden');
+                analysisResult.classList.add('hidden');
+
+                // Make API call
+                const response = await fetch('/analyze/vehicle-damage', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: jsonInput.value
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to analyze vehicle damage');
+                }
+
+                const result = await response.json();
+                
+                // Display result
+                analysisResult.innerHTML = `
+                    <h3 class="text-xl font-semibold mb-4">Analysis Result</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <pre class="whitespace-pre-wrap">${JSON.stringify(result, null, 2)}</pre>
+                    </div>
+                `;
+                analysisResult.classList.remove('hidden');
+            } catch (error) {
+                showError(error.message);
+            } finally {
+                analyzeButton.disabled = false;
+                loadingIndicator.classList.add('hidden');
+            }
+        });
+
+        // Document Upload Section JavaScript
+        const documentDropZone = document.getElementById('documentDropZone');
+        const documentInput = document.getElementById('documentInput');
+        const documentList = document.getElementById('documentList');
+        const documentUploadForm = document.getElementById('documentUploadForm');
+        const documentSubmitButton = document.getElementById('documentSubmitButton');
+        const documentLoadingIndicator = document.getElementById('documentLoadingIndicator');
+        const extractedInfoContainer = document.getElementById('extractedInfoContainer');
+        const extractedDataList = document.getElementById('extractedDataList');
+        const documentErrorMessage = document.getElementById('documentErrorMessage');
+
+        let selectedDocuments = new Set();
+
+        function showDocumentError(message) {
+            documentErrorMessage.textContent = message;
+            documentErrorMessage.classList.remove('hidden');
+            setTimeout(() => {
+                documentErrorMessage.classList.add('hidden');
+            }, 5000);
+        }
+
+        documentDropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            documentDropZone.classList.add('dragover');
+        });
+
+        documentDropZone.addEventListener('dragleave', () => {
+            documentDropZone.classList.remove('dragover');
+        });
+
+        documentDropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            documentDropZone.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files);
+            handleDocumentFiles(files);
+        });
+
+        documentDropZone.addEventListener('click', () => {
+            documentInput.click();
+        });
+
+        documentInput.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            handleDocumentFiles(files);
+        });
+
+        function handleDocumentFiles(files) {
+            const invalidFiles = files.filter(file => !file.type.includes('pdf'));
+            if (invalidFiles.length > 0) {
+                showDocumentError('Please upload PDF files only');
+                return;
+            }
+
+            files.forEach(file => {
+                if (!selectedDocuments.has(file.name)) {
+                    selectedDocuments.add(file.name);
+                    const listItem = document.createElement('li');
+                    listItem.className = 'flex justify-between items-center bg-gray-50 p-2 rounded';
+                    listItem.innerHTML = `
+                        <span class="truncate">${file.name}</span>
+                        <button class="text-red-500 hover:text-red-700" onclick="removeDocument('${file.name}')">×</button>
+                    `;
+                    documentList.appendChild(listItem);
+                }
+            });
+
+            documentSubmitButton.disabled = selectedDocuments.size === 0;
+        }
+
+        function removeDocument(fileName) {
+            selectedDocuments.delete(fileName);
+            const items = documentList.getElementsByTagName('li');
+            for (let item of items) {
+                if (item.textContent.includes(fileName)) {
+                    item.remove();
+                    break;
+                }
+            }
+            documentSubmitButton.disabled = selectedDocuments.size === 0;
+        }
+
+        documentUploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            const fileInput = document.getElementById('documentInput');
+            for (let file of fileInput.files) {
+                formData.append('documents', file);
+            }
+
+            documentSubmitButton.disabled = true;
+            documentLoadingIndicator.classList.remove('hidden');
+            extractedInfoContainer.classList.add('hidden');
+
+            try {
+                const response = await fetch('/extract_document_info', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to process documents');
+                }
+
+                const data = await response.json();
+                displayExtractedInfo(data);
+            } catch (error) {
+                showDocumentError(error.message);
+            } finally {
+                documentSubmitButton.disabled = false;
+                documentLoadingIndicator.classList.add('hidden');
+            }
+        });
+
+        function displayExtractedInfo(data) {
+            extractedDataList.innerHTML = '';
+            
+            data.forEach((docInfo, index) => {
+                const docContainer = document.createElement('div');
+                docContainer.className = 'bg-gray-50 p-4 rounded-lg mb-4';
+                
+                const title = document.createElement('h4');
+                title.className = 'font-semibold text-lg mb-3';
+                title.textContent = `Document ${index + 1}`;
+                docContainer.appendChild(title);
+
+                const table = document.createElement('table');
+                table.className = 'w-full';
+                
+                Object.entries(docInfo).forEach(([key, value]) => {
+                    const row = table.insertRow();
+                    const keyCell = row.insertCell();
+                    const valueCell = row.insertCell();
+                    
+                    keyCell.className = 'font-medium text-gray-700 pr-4 py-2';
+                    keyCell.textContent = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                    
+                    valueCell.className = 'text-gray-800 py-2';
+                    valueCell.textContent = value || 'N/A';
+                });
+                
+                docContainer.appendChild(table);
+                extractedDataList.appendChild(docContainer);
+            });
+            
+            extractedInfoContainer.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html> 
